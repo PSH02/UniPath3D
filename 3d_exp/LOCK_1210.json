@@ -1,0 +1,26 @@
+{
+ "locked_at": "2026-12-10, 고정 평가 실행 전. 맵 시드 11_000_000+에는 어떤 탐색기도 돌리지 않은 상태",
+ "protocol": "PROTOCOL_locked_face_mix_1210.md",
+ "files": {
+  "ft3d_v5_kd_lite_broad_48k_geo1_s1.pth": "ba36253268f688837fdd02c85e99c3981414eaba8db53e4ad6c93f97f54ef83a",
+  "exp_coarse_face_1204.py": "32cb4531ccd057ab9fdadde52ae9f698cd0977c48b41dae6d93ee8e5dd46953e"
+ },
+ "rule": "pow0.80_x1.5",
+ "methods": {
+  "face_mix": "K_c * K_s ** 0.25",
+  "face": "K_c",
+  "student": "K_s"
+ },
+ "baselines": ["A*(맨해튼)", "WA*(맨해튼) w=1.5"],
+ "maps": {
+  "generator": "maps3d_v3 (gen v3), split=test, size 64",
+  "kinds": ["building", "cave", "maze3d", "terrain"],
+  "map_seed0": 11000000,
+  "main_set": "선행 연구 난이도 필터(warframe3d_ref.draw), 종류마다 1000문제, 맵마다 1문제, 맵마다 최대 200번 뽑기",
+  "ref_set": "make_queries, 맵 200개 x 5문제 (LOCK_1201 방식, 판정에 쓰지 않음)"
+ },
+ "criteria": {
+  "goal": "종류마다 face_mix exp_mean <= 0.50, cost_mean <= 1.05",
+  "learning_contribution": "face_mix - face 문제별 차이의 95% CI 상한 < 0인 종류 3개 이상, CI 하한 > 0인 종류 없음"
+ }
+}

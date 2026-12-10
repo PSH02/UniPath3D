@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+# The evaluation locks hash the original bytes of research files.
+/3d_exp/** -text !eol whitespace=cr-at-eol
+/3d_exp/demo_final_1210.py text eol=lf

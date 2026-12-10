@@ -1,0 +1,16 @@
+{
+ "locked_at": "2026-12-10, 고정 평가 실행 전. 맵 시드 13_000_000+에는 어떤 탐색기도 돌리지 않은 상태",
+ "protocol": "PROTOCOL_voronoi_1210.md",
+ "files": {
+  "ft3d_v5_kd_lite_broad_48k_geo1_s1.pth": "ba36253268f688837fdd02c85e99c3981414eaba8db53e4ad6c93f97f54ef83a",
+  "exp_coarse_face_1204.py": "32cb4531ccd057ab9fdadde52ae9f698cd0977c48b41dae6d93ee8e5dd46953e",
+  "eval_locked_1210.py": "01db12871ea4c1641b3fbfe9187cf3b469a6aa5021b5027e14830467851c2339",
+  "voronoi3d_1210.py": "51b4b9928627873b99663d16eb00cf5d3a6c82231cca6b6f3b9c081b0d585634",
+  "warframe3d_ref.py": "2b9d2b6e3f116e36fc8eebe862d472f2d4c44174d3d05eeab83c124ded7217b3",
+  "eval_voronoi_1210.py": "9f4f078e18ced6fb0d5f2f7ee52463974313dcc683a54571a1dbd8e0e3533a9e",
+  "PROTOCOL_voronoi_1210.md": "bcb87cb55555ecf51ed42bfd10cdb00d62f696e922643b475290a66a86615820"
+ },
+ "rule": "pow0.80_x1.5",
+ "map_seed0": 13000000,
+ "n": 1000
+}

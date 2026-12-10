@@ -1,0 +1,30 @@
+{
+ "locked_at": "2026-12-10, 실행 전. 조각 시드 12_300_000+의 Warframe 문제에는 어떤 탐색기도 돌리지 않은 상태",
+ "protocol": "PROTOCOL_warframe_face_mix_1210.md",
+ "files": {
+  "ext_warframe/raw/warframe.zip": "f3059ab31472bcb2e34020602fb2d3df4b8552904b1dbadf18e819919aef19e7",
+  "ft3d_v5_kd_lite_broad_48k_geo1_s1.pth": "ba36253268f688837fdd02c85e99c3981414eaba8db53e4ad6c93f97f54ef83a",
+  "exp_coarse_face_1204.py": "32cb4531ccd057ab9fdadde52ae9f698cd0977c48b41dae6d93ee8e5dd46953e",
+  "eval_locked_1210.py": "01db12871ea4c1641b3fbfe9187cf3b469a6aa5021b5027e14830467851c2339",
+  "warframe3d.py": "f32c8362c53f6e0d5e11b7465b5708cc478c1253c76d650a663de5cde7e9dd26",
+  "warframe3d_ref.py": "2b9d2b6e3f116e36fc8eebe862d472f2d4c44174d3d05eeab83c124ded7217b3",
+  "maps3d.py": "ef453cb5d6526f961596d934a344a179276ca0cc5be6f71a3250435de4725d12",
+  "train3d_v3.py": "bfec2e6170842c1304a5cfbd8caa7da68905c7c1bb06e6b2c0cf6bad29c08a52",
+  "eval_calib_1201.py": "03c162f93631daba795c15865c126c41e6eb57fe36b126c56dbe1271626127be"
+ },
+ "rule": "pow0.80_x1.5",
+ "methods": {"face_mix": "K_c * K_s ** 0.25", "face": "K_c", "student": "K_s"},
+ "maps": {
+  "loader": "warframe3d_ref.make_ref_instances (quota 없음)",
+  "cap_per_crop": 5,
+  "draws_per_crop": 40,
+  "draws_per_map": 1800,
+  "max_crops_per_map": 2000,
+  "crop_seed0": 12300000
+ },
+ "criteria": {
+  "goal": "face_mix exp_mean <= 0.50, cost_mean <= 1.05",
+  "beats_wa": "face_mix - 가중 A* 문제별 차이 95% CI 상한 < 0",
+  "learning_contribution": "face_mix - face 95% CI 상한 < 0 (하한 > 0이면 해로움)"
+ }
+}

@@ -1,0 +1,394 @@
+{
+ "lock": {
+  "locked_at": "2026-12-10, 실행 전. 조각 시드 12_300_000+의 Warframe 문제에는 어떤 탐색기도 돌리지 않은 상태",
+  "protocol": "PROTOCOL_warframe_face_mix_1210.md",
+  "files": {
+   "ext_warframe/raw/warframe.zip": "f3059ab31472bcb2e34020602fb2d3df4b8552904b1dbadf18e819919aef19e7",
+   "ft3d_v5_kd_lite_broad_48k_geo1_s1.pth": "ba36253268f688837fdd02c85e99c3981414eaba8db53e4ad6c93f97f54ef83a",
+   "exp_coarse_face_1204.py": "32cb4531ccd057ab9fdadde52ae9f698cd0977c48b41dae6d93ee8e5dd46953e",
+   "eval_locked_1210.py": "01db12871ea4c1641b3fbfe9187cf3b469a6aa5021b5027e14830467851c2339",
+   "warframe3d.py": "f32c8362c53f6e0d5e11b7465b5708cc478c1253c76d650a663de5cde7e9dd26",
+   "warframe3d_ref.py": "2b9d2b6e3f116e36fc8eebe862d472f2d4c44174d3d05eeab83c124ded7217b3",
+   "maps3d.py": "ef453cb5d6526f961596d934a344a179276ca0cc5be6f71a3250435de4725d12",
+   "train3d_v3.py": "bfec2e6170842c1304a5cfbd8caa7da68905c7c1bb06e6b2c0cf6bad29c08a52",
+   "eval_calib_1201.py": "03c162f93631daba795c15865c126c41e6eb57fe36b126c56dbe1271626127be"
+  },
+  "rule": "pow0.80_x1.5",
+  "methods": {
+   "face_mix": "K_c * K_s ** 0.25",
+   "face": "K_c",
+   "student": "K_s"
+  },
+  "maps": {
+   "loader": "warframe3d_ref.make_ref_instances (quota 없음)",
+   "cap_per_crop": 5,
+   "draws_per_crop": 40,
+   "draws_per_map": 1800,
+   "max_crops_per_map": 2000,
+   "crop_seed0": 12300000
+  },
+  "criteria": {
+   "goal": "face_mix exp_mean <= 0.50, cost_mean <= 1.05",
+   "beats_wa": "face_mix - 가중 A* 문제별 차이 95% CI 상한 < 0",
+   "learning_contribution": "face_mix - face 95% CI 상한 < 0 (하한 > 0이면 해로움)"
+  }
+ },
+ "summary": {
+  "n": 1166,
+  "astar_exp_mean": 10643.959691252145,
+  "oracle_bound_mean": 0.06049203045554986,
+  "face_bfs_visited_mean": 26866.71269296741,
+  "methods": {
+   "face_mix": {
+    "exp_mean": 0.07634604160205491,
+    "exp_mean_ci95": [
+     0.06870676009065307,
+     0.08434977822611651
+    ],
+    "exp_median": 0.02465569016985635,
+    "exp_sum": 0.03702959433019009,
+    "cost_mean": 1.011558104825977,
+    "cost_max": 1.1,
+    "optimal": 0.6097770154373928,
+    "worse_than_astar": 0.0
+   },
+   "face": {
+    "exp_mean": 0.07759478345951709,
+    "exp_mean_ci95": [
+     0.07007209719397402,
+     0.08563777227158428
+    ],
+    "exp_median": 0.025878614347699988,
+    "exp_sum": 0.039664223026661255,
+    "cost_mean": 1.012292454624216,
+    "cost_max": 1.1,
+    "optimal": 0.5960548885077187,
+    "worse_than_astar": 0.0
+   },
+   "student": {
+    "exp_mean": 0.6319752335584933,
+    "exp_mean_ci95": [
+     0.6022731881650595,
+     0.6642829566128072
+    ],
+    "exp_median": 0.6180661830943297,
+    "exp_sum": 0.5965695197358248,
+    "cost_mean": 1.021749786766425,
+    "cost_max": 1.198019801980198,
+    "optimal": 0.5900514579759862,
+    "worse_than_astar": 0.18267581475128644
+   },
+   "wa": {
+    "exp_mean": 0.6595856864062698,
+    "exp_mean_ci95": [
+     0.6215347814749616,
+     0.6990152341193155
+    ],
+    "exp_median": 0.618096022009742,
+    "exp_sum": 0.6441327138005055,
+    "cost_mean": 1.0258655573866147,
+    "cost_max": 1.225,
+    "optimal": 0.5308747855917667,
+    "worse_than_astar": 0.20497427101200685
+   }
+  },
+  "diff_face_mix_minus_face": {
+   "mean": -0.0012487418574621796,
+   "ci95": [
+    -0.0016717764804638428,
+    -0.000869220394241033
+   ]
+  },
+  "diff_face_mix_minus_student": {
+   "mean": -0.5556291919564383,
+   "ci95": [
+    -0.5875487601634509,
+    -0.5250681204594061
+   ]
+  },
+  "diff_face_mix_minus_wa": {
+   "mean": -0.5832396448042149,
+   "ci95": [
+    -0.6242556562274962,
+    -0.543885160394748
+   ]
+  },
+  "per_map_mean": {
+   "face_mix": 0.08965672986652456,
+   "face": 0.09038820470137163,
+   "student": 0.6028276825710195,
+   "wa": 0.6191563206419626
+  }
+ },
+ "verdict": {
+  "goal": true,
+  "beats_wa": true,
+  "learning": "정보를 더함"
+ },
+ "draw_log": [
+  {
+   "map": "A1",
+   "instances": 3,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "A2",
+   "instances": 4,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "A3",
+   "instances": 5,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "A4",
+   "instances": 9,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "A5",
+   "instances": 4,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "BA1",
+   "instances": 27,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "BA2",
+   "instances": 26,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "BA3",
+   "instances": 28,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "BB1",
+   "instances": 40,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "BB2",
+   "instances": 53,
+   "draws": 1800,
+   "crops": 47
+  },
+  {
+   "map": "BC1",
+   "instances": 35,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "BC2",
+   "instances": 39,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "C1",
+   "instances": 32,
+   "draws": 1800,
+   "crops": 47
+  },
+  {
+   "map": "C2",
+   "instances": 82,
+   "draws": 1800,
+   "crops": 52
+  },
+  {
+   "map": "C3",
+   "instances": 64,
+   "draws": 1800,
+   "crops": 51
+  },
+  {
+   "map": "C4",
+   "instances": 38,
+   "draws": 1800,
+   "crops": 48
+  },
+  {
+   "map": "Complex",
+   "instances": 18,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "DA1",
+   "instances": 9,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "DA2",
+   "instances": 9,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "DA3",
+   "instances": 2,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "DB1",
+   "instances": 40,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "DB2",
+   "instances": 49,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "DC1",
+   "instances": 15,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "DC2",
+   "instances": 14,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "DC3",
+   "instances": 13,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "EB1",
+   "instances": 34,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "EB2",
+   "instances": 28,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "EC1",
+   "instances": 18,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "EC2",
+   "instances": 8,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "EC3",
+   "instances": 10,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "ED1",
+   "instances": 8,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "EE1",
+   "instances": 33,
+   "draws": 1800,
+   "crops": 47
+  },
+  {
+   "map": "EE2",
+   "instances": 22,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "FA1",
+   "instances": 42,
+   "draws": 1800,
+   "crops": 47
+  },
+  {
+   "map": "FA2",
+   "instances": 31,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "FB1",
+   "instances": 33,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "FB2",
+   "instances": 30,
+   "draws": 1800,
+   "crops": 45
+  },
+  {
+   "map": "FC1",
+   "instances": 41,
+   "draws": 1800,
+   "crops": 47
+  },
+  {
+   "map": "FC2",
+   "instances": 37,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "Full1",
+   "instances": 26,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "Full2",
+   "instances": 45,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "Full3",
+   "instances": 18,
+   "draws": 1800,
+   "crops": 46
+  },
+  {
+   "map": "Full4",
+   "instances": 43,
+   "draws": 1800,
+   "crops": 47
+  },
+  {
+   "map": "Simple",
+   "instances": 1,
+   "draws": 1800,
+   "crops": 45
+  }
+ ]
+}
