@@ -6,6 +6,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 from textwrap import dedent
+from time import monotonic
 
 import gradio as gr
 import numpy as np
@@ -28,6 +29,9 @@ from val_eval import load  # noqa: E402
 ASTAR, WEIGHTED, COARSE = "A*", "가중 A* (1.5)", "거친 격자"
 LITE, TINY, DS_LITE = "UniPath3D · Lite", "UniPath3D · Tiny", "UniPath3D · DS-Lite"
 STUDENT_VIEW = "학생 모델"
+DEFAULT_MAPS = ("building", "maze3d")
+PLAY_SECONDS = 12
+FRAME_INTERVAL = 0.45
 WEIGHTS = {
     LITE: STUDENT,
     TINY: "ft3d_v5_kd_tiny_48k.pth",
@@ -127,7 +131,7 @@ def sample(points, limit):
 
 def plot_search(result, label, step):
     closed, path, cost = result["runs"][label]
-    edges = np.full((len(result["edges"]), 3, 3), np.nan)
+    edges = np.full((len(result["edges"]), 3, 3), np.nan, dtype=np.float32)
     edges[:, :2] = result["edges"]
     x, y, z = edges.reshape(-1, 3).T
     traces = [
@@ -151,7 +155,7 @@ def plot_search(result, label, step):
     }
     fig = go.Figure(traces)
     fig.update_layout(
-        height=355, paper_bgcolor="white", showlegend=False,
+        height=330, paper_bgcolor="white", showlegend=False,
         margin={"l": 0, "r": 0, "t": 0, "b": 0}, uirevision=result["seed"],
         scene={**axes, "bgcolor": "white", "aspectmode": "data",
                "camera": {"eye": {"x": 1.24, "y": -1.35, "z": 0.80}}},
@@ -159,20 +163,18 @@ def plot_search(result, label, step):
     return fig
 
 
-def render_search(result, student, view, progress):
-    view = student if view == STUDENT_VIEW else view
-    names = (ASTAR, WEIGHTED, student)
-    runs = result["runs"]
-    budget = int(max(len(runs[name][0]) for name in (*names, view)) * progress / 100)
-    baseline = len(runs[ASTAR][0])
-    metrics = []
-    for label in names:
-        closed, _, cost = runs[label]
-        shown = min(len(closed), budget)
-        ratio = 100 * len(closed) / baseline
-        status = f"{cost:,}" if budget >= len(closed) else "탐색 중"
-        metrics.append([label, f"{shown:,}", status, f"{ratio:.1f}%"])
-    return metrics, plot_search(result, view, budget)
+def render_search(result, method, progress):
+    closed, _, cost = result["runs"][method]
+    count = len(closed)
+    shown = int(count * progress / 100)
+    baseline = len(result["runs"][ASTAR][0])
+    path_cost = f"{cost:,}" if shown == count else "탐색 중"
+    caption = (
+        f"### {KO[result['kind']]}\n"
+        f"#### 확장 노드 **{shown:,} / {count:,}** · 경로 비용 **{path_cost}**\n"
+        f"최단 비용 {result['optimal']:,} · 최종 A* 대비 **{count / baseline:.1%}**"
+    )
+    return caption, plot_search(result, method, shown)
 
 
 def comparison_rows(result):
@@ -183,13 +185,6 @@ def comparison_rows(result):
          str(cost), f"+{100 * (cost / optimal - 1):.2f}%"]
         for name, (closed, _, cost) in result["runs"].items()
     ]
-
-
-def problem_note(result):
-    return (
-        f"**{KO[result['kind']]}** · 시드 {result['seed']} · "
-        f"출발 {result['start']} → 목표 {result['goal']} · 최단 비용 **{result['optimal']}**"
-    )
 
 
 def evaluation_rows():
@@ -219,34 +214,61 @@ def create_demo(device):
     def run(kind):
         return solve(kind, presets[kind], models)
 
-    initial = run("building")
-    initial_metrics, initial_plot = render_search(initial, LITE, STUDENT_VIEW, 100)
+    def frame(kinds, student, view, position):
+        method = student if view == STUDENT_VIEW else view
+        outputs = [item for kind in kinds for item in render_search(run(kind), method, position)]
+        return outputs + [gr.skip()] * (2 * len(presets) - len(outputs))
+
+    def tables(kinds, student):
+        rows = [[KO[kind], *row] for kind in kinds for row in comparison_rows(run(kind))]
+        methods = (ASTAR, WEIGHTED, student)
+        return [row for row in rows if row[1] in methods], rows
+
+    initial_maps = list(DEFAULT_MAPS)
+    initial_panels = [render_search(run(kind), LITE, 100) for kind in initial_maps]
+    initial_summary, initial_comparison = tables(initial_maps, LITE)
+    headers = ["맵", "방법", "확장 노드", "A* 대비", "경로 비용", "최단 대비"]
+
     with gr.Blocks(title="UniPath3D · 3D 길찾기 시연", analytics_enabled=False) as demo:
-        result = gr.State(initial)
+        started = gr.State(None)
+        timer = gr.Timer(FRAME_INTERVAL, active=False)
         gr.Markdown("# UniPath3D")
         with gr.Tab("3D 시연"):
             with gr.Row():
-                kind = gr.Dropdown([(ko, key) for key, ko in KO.items()], value="building", label="맵")
+                kinds = gr.Dropdown(
+                    [(ko, key) for key, ko in KO.items()], value=initial_maps, label="맵 선택",
+                    multiselect=True, max_choices=len(presets),
+                )
                 student = gr.Dropdown(list(WEIGHTS), value=LITE, label="학생 모델")
                 view = gr.Dropdown(
                     [STUDENT_VIEW, ASTAR, WEIGHTED, COARSE], value=STUDENT_VIEW, label="지도에 표시",
                 )
-            note = gr.Markdown(problem_note(initial))
             with gr.Row():
-                with gr.Column(scale=2, min_width=380):
-                    progress = gr.Slider(0, 100, value=100, step=1, label="탐색 진행 (%)")
-                    plot = gr.Plot(initial_plot, label="3D 지도")
-                    gr.Markdown("○ 출발　◆ 목표　· 확장 노드　━ 경로　|　드래그로 회전")
-                with gr.Column(scale=1, min_width=280):
-                    snippet = gr.Radio(list(SNIPPETS), value="탐색", label="시연 코드")
-                    code_note = gr.Markdown(CODE_NOTES["탐색"])
-                    preview = gr.Code(SNIPPETS["탐색"], language="python", interactive=False,
-                                      lines=9, max_lines=17, wrap_lines=True, show_label=False,
-                                      buttons=["copy"])
-            metrics = gr.Dataframe(
-                value=initial_metrics, headers=["방법", "확장 노드", "경로 비용", "최종 A* 대비"],
-                label="탐색 비교", interactive=False,
+                play = gr.Button("재생", variant="primary")
+                pause = gr.Button("일시정지")
+                reset = gr.Button("처음으로")
+            progress = gr.Slider(0, 100, value=100, step=1, label="재생 위치 (%)")
+            empty = gr.Markdown("재생할 맵을 선택하세요.", visible=False)
+            panel_groups, panel_rows, panel_outputs = [], [], []
+            for offset in (0, 2):
+                with gr.Row(visible=offset == 0) as row:
+                    panel_rows.append(row)
+                    for index in range(offset, offset + 2):
+                        has_map = index < len(initial_panels)
+                        label, fig = initial_panels[index] if has_map else ("", None)
+                        with gr.Column(visible=has_map, min_width=320) as panel:
+                            panel_groups.append(panel)
+                            panel_outputs.extend([gr.Markdown(label), gr.Plot(fig, show_label=False)])
+            gr.Markdown("○ 출발　◆ 목표　· 확장 노드　━ 경로　|　드래그로 회전")
+            summary = gr.Dataframe(
+                value=initial_summary, headers=headers, label="최종 수치 비교", interactive=False,
             )
+            with gr.Accordion("시연 코드", open=False):
+                snippet = gr.Radio(list(SNIPPETS), value="탐색", label="코드 선택")
+                code_note = gr.Markdown(CODE_NOTES["탐색"])
+                preview = gr.Code(SNIPPETS["탐색"], language="python", interactive=False,
+                                  lines=9, max_lines=17, wrap_lines=True, show_label=False,
+                                  buttons=["copy"])
 
             def select_code(name):
                 return CODE_NOTES[name], SNIPPETS[name]
@@ -254,11 +276,9 @@ def create_demo(device):
             snippet.change(select_code, snippet, [code_note, preview], api_visibility="private")
 
         with gr.Tab("모델·평가"):
-            gr.Markdown("### 선택한 문제의 결과")
-            comparison_note = gr.Markdown(problem_note(initial))
             comparison = gr.Dataframe(
-                value=comparison_rows(initial), headers=["방법", "확장 노드", "A* 대비", "경로 비용", "최단 대비"],
-                interactive=False, show_label=False,
+                value=initial_comparison, headers=headers, label="선택한 맵의 모델별 결과",
+                interactive=False,
             )
             gr.Markdown("### 학생 모델 가중치")
             gr.Dataframe(
@@ -291,19 +311,53 @@ def create_demo(device):
         with gr.Tab("2분 발표 순서"):
             gr.Markdown((ROOT / "docs" / "presentation.md").read_text(encoding="utf-8"))
 
-        def update(kind, student, view):
-            current = run(kind)
-            description = problem_note(current)
-            return [current, 100, description, description, comparison_rows(current),
-                    *render_search(current, student, view, 100)]
+        inputs = [kinds, student, view, progress]
+        playback_outputs = [started, timer, progress, *panel_outputs]
+        event_options = {"api_visibility": "private", "concurrency_id": "playback", "show_progress": "hidden"}
 
-        kind.change(
-            update, [kind, student, view], [result, progress, note, comparison_note, comparison, metrics, plot],
-            api_name="compare", concurrency_id="map",
+        def set_position(kinds, student, view, position):
+            return [None, gr.update(active=False), position, *frame(kinds, student, view, position)]
+
+        def play_from(kinds, student, view, position):
+            if not kinds:
+                return set_position(kinds, student, view, position)
+            position = 0 if position >= 100 else position
+            anchor = monotonic() - PLAY_SECONDS * position / 100
+            return [anchor, gr.update(active=True), position, *frame(kinds, student, view, position)]
+
+        def advance(kinds, student, view, anchor):
+            if anchor is None:
+                return [gr.skip()] * len(playback_outputs)
+            position = min(100, int(100 * (monotonic() - anchor) / PLAY_SECONDS))
+            if position >= 100:
+                return set_position(kinds, student, view, 100)
+            return [gr.skip(), gr.skip(), position, *frame(kinds, student, view, position)]
+
+        def stop_at_start(kinds, student, view):
+            return set_position(kinds, student, view, 0)
+
+        def update_maps(kinds, student, view, position):
+            visible = [gr.update(visible=len(kinds) > index) for index in range(len(panel_groups))]
+            row_visibility = [gr.update(visible=bool(kinds)), gr.update(visible=len(kinds) > 2)]
+            return [*set_position(kinds, student, view, position), *tables(kinds, student),
+                    gr.update(visible=not kinds), *row_visibility, *visible]
+
+        def change_student(kinds, student, view, position):
+            current_summary, _ = tables(kinds, student)
+            return [current_summary, *frame(kinds, student, view, position)]
+
+        play.click(play_from, inputs, playback_outputs, **event_options)
+        pause.click(lambda: (None, gr.update(active=False)), None, [started, timer], **event_options)
+        reset.click(stop_at_start, inputs[:3], playback_outputs, **event_options)
+        timer.tick(advance, [*inputs[:3], started], playback_outputs, trigger_mode="once", **event_options)
+        progress.release(set_position, inputs, playback_outputs, **event_options)
+        kinds.change(
+            update_maps, inputs,
+            [*playback_outputs, summary, comparison, empty, *panel_rows, *panel_groups],
+            trigger_mode="always_last", **event_options,
         )
-        for event in (student.change, view.change, progress.release):
-            event(render_search, [result, student, view, progress], [metrics, plot],
-                  api_visibility="private", concurrency_id="map")
+        student.change(change_student, inputs, [summary, *panel_outputs], **event_options)
+        view.change(frame, inputs, panel_outputs, **event_options)
     return demo.queue(max_size=8)
 
 
