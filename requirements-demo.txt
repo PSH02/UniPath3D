@@ -1,0 +1,3 @@
+-r requirements.txt
+gradio==6.33.0
+plotly==6.5.2

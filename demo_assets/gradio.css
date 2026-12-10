@@ -1,0 +1,50 @@
+gradio-app {
+    --body-background-fill: #fff !important;
+}
+
+.gradio-container, .gradio-container.dark {
+    --body-text-color: #111;
+    --body-text-color-subdued: #222;
+    --body-text-color-secondary: #222;
+    --background-fill-primary: #fff;
+    --background-fill-secondary: #fff;
+    --block-background-fill: #fff;
+    --block-border-color: #111;
+    --border-color-primary: #111;
+    --input-background-fill: #fff;
+    --input-background-fill-focus: #fff;
+    --input-border-color: #111;
+    --button-primary-background-fill: #fff;
+    --button-primary-background-fill-hover: #f2f2f2;
+    --button-primary-border-color: #111;
+    --button-primary-text-color: #111;
+    --button-primary-text-color-hover: #111;
+    --color-accent: #111;
+    background: #fff;
+    color-scheme: light;
+    max-width: 1550px !important;
+    margin-inline: auto;
+}
+
+.project-title { border-bottom: 1px solid #111; }
+.project-title h1 { margin: 0 0 6px; }
+.project-title p { margin: 0 0 10px; }
+.controls { align-items: end; }
+.controls button { min-height: 40px; border: 1px solid #111 !important; }
+.live-layout { display: grid !important; grid-template-columns: minmax(0, 2.6fr) minmax(280px, 1fr); }
+.search-grid { gap: 8px !important; }
+.search-card { border: 1px solid #111; gap: 0 !important; overflow: hidden; }
+.metric { border-bottom: 1px solid #111; padding: 8px 10px; }
+.metric h3 { margin: 0 0 4px; font-size: .9rem; }
+.metric strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.metric span, .metric p, .plot-legend { font-size: .8rem; }
+.metric p { margin: 4px 0 0; }
+.code-panel { align-self: start; min-width: 0 !important; }
+.code-panel h3 { margin: 0; }
+.cm-editor .cm-line span { color: #111 !important; }
+.speaker-notes { max-width: 76ch; }
+input[type=range] { accent-color: #111; }
+
+@media (max-width: 1050px) {
+    .live-layout { grid-template-columns: minmax(0, 1fr); }
+}

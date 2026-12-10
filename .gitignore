@@ -14,6 +14,8 @@ __pycache__/
 *.pt
 *.pth
 !/3d_exp/ft3d_v5_kd_lite_broad_48k_geo1_s1.pth
+!/3d_exp/ft3d_v5_kd_tiny_48k.pth
+!/3d_exp/ft3d_v5_kd_ds_lite_broad_48k_s1.pth
 *.onnx
 *.npy
 *.npz

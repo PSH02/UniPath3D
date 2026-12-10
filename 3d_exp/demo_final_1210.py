@@ -82,16 +82,24 @@ def astar_order(b, start, goal, h):
     return np.array(closed), np.array(path[::-1]), gbest.get(goal, -1)
 
 
-def heuristics(model, b, go):
-    M = manhattan_field(go, N)
-    kc, visited = face_coarse(b, go)
+def student_correction(model, b, go):
     device = next(model.parameters()).device
     with torch.no_grad():
         inputs = torch.from_numpy(make_input(b, go, N))[None].to(device)
         cf = model(inputs).float()[0].cpu().numpy()
-    ks = np.maximum(1.0, 1.0 / np.maximum(cf, 1e-3)).astype(np.float16).astype(np.float32)   # 고정 평가와 같은 float16 경유
-    k = (kc * np.power(ks, np.float32(0.25))).astype(np.float32)
-    return [('A* (맨해튼 거리)', M), ('가중 A* (1.5배)', np.float32(1.5) * M), ('UniPath3D', apply_rule(RULE, M, k))], visited
+    return np.maximum(1.0, 1.0 / np.maximum(cf, 1e-3)).astype(np.float16).astype(np.float32)
+
+
+def mixed_heuristic(manhattan, coarse, student):
+    k = (coarse * np.power(student, np.float32(0.25))).astype(np.float32)
+    return apply_rule(RULE, manhattan, k)
+
+
+def heuristics(model, b, go):
+    M = manhattan_field(go, N)
+    kc, visited = face_coarse(b, go)
+    ks = student_correction(model, b, go)
+    return [('A* (맨해튼 거리)', M), ('가중 A* (1.5배)', np.float32(1.5) * M), ('UniPath3D', mixed_heuristic(M, kc, ks))], visited
 
 
 def pick(model, kind, target):

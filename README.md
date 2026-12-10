@@ -8,6 +8,22 @@
 
 ## 시연
 
+### Gradio 발표 페이지
+
+Python 3.12 가상환경에서 저장소 루트 기준으로 실행한다.
+
+```bash
+python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements-demo.txt
+python app.py
+```
+
+[로컬 시연 페이지](http://127.0.0.1:7860)에서 네 가지 맵을 회전·확대하고, 탐색 진행 슬라이더로 노드가 확장되는 과정을 확인할 수 있다. A*, 가중 A*, 거친 격자 기준과 **Lite·Tiny·DS-Lite** 학생 모델을 같은 출발점과 목표로 비교한다.
+
+3D 화면 옆의 코드 패널에서 탐색 코드와 학습 가중치 갱신 코드를 바꿔 볼 수 있다. **탐색·학습 코드** 탭에는 거친 격자 BFS와 전체 지식 증류 루프가 있고, **2분 발표 순서** 탭에는 화면 조작과 멘트가 함께 적혀 있다. 시연은 저장된 모델로 추론한다. [2분 발표 순서](docs/presentation.md)
+
+### 녹화 영상
+
 ![다층 건물의 동일한 출발점과 목표에서 A*, 가중 A*, UniPath3D의 탐색 비교](docs/demo/building.gif)
 
 다층 건물 시드 `13100005`의 같은 문제에서 A*는 24,337개, 가중 A*는 28,733개, UniPath3D는 1,096개 노드를 확장했다. UniPath3D의 경로 비용은 223이고 최단 경로 비용은 219다.
@@ -91,11 +107,12 @@ Windows PowerShell에서 위 다운로드 명령의 `curl`은 `curl.exe`로 실�
 
 | 위치 | 내용 |
 | --- | --- |
+| [`app.py`](app.py) | Gradio 발표 페이지 |
 | [`3d_exp/`](3d_exp/) | 탐색·맵 생성·학생 모델 코드, 고정 평가 스크립트와 모델 가중치 |
 | [`results/`](results/) | 고정 평가의 원본 결과 JSON |
 | [`docs/demo/`](docs/demo/) | 시연 영상과 문제별 탐색 수치 |
 
 ## 참고 자료
 
-- Kirilenko 외, *TransPath: Learning Heuristics for Grid-Based Pathfinding via Transformers* (AAAI 2023). 학습된 휴리스틱 보정계수와 인코더–트랜스포머–디코더 구조의 선행 연구. [논문](https://arxiv.org/abs/2212.11730) · [원본 코드](https://github.com/AIRI-Institute/TransPath) · [TransPath의 MIT 라이선스](docs/TransPath-LICENSE.txt)
+- Kirilenko 외, *TransPath: Learning Heuristics for Grid-Based Pathfinding via Transformers* (AAAI 2023). 학습된 휴리스틱 보정계수와 인코더–트랜스포머–디코더 구조의 선행 연구. [논문](https://arxiv.org/abs/2212.11730)
 - Brewer와 Sturtevant, *Benchmarks for Pathfinding in 3D Voxel Space* (SoCS 2018). Warframe 지형 데이터는 Digital Extremes가 제공했으며 Moving AI가 Open Data Commons Attribution License로 배포한다. [Moving AI 3D 벤치마크](https://movingai.com/benchmarks/voxels.html)
