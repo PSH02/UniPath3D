@@ -170,12 +170,9 @@ def render_search(result, student, view, progress):
         closed, _, cost = runs[label]
         shown = min(len(closed), budget)
         ratio = 100 * len(closed) / baseline
-        status = f"비용 {cost:,} · A* 대비 {ratio:.1f}%" if budget >= len(closed) else "탐색 중"
-        metrics.append(
-            f'<div class="metric"><h3>{label}</h3><strong>{shown:,}</strong>'
-            f'<span> 확장 노드</span><p>{status}</p></div>'
-        )
-    return '<div class="metric-strip">' + "".join(metrics) + "</div>", plot_search(result, view, budget)
+        status = f"{cost:,}" if budget >= len(closed) else "탐색 중"
+        metrics.append([label, f"{shown:,}", status, f"{ratio:.1f}%"])
+    return metrics, plot_search(result, view, budget)
 
 
 def comparison_rows(result):
@@ -224,35 +221,32 @@ def create_demo(device):
 
     initial = run("building")
     initial_metrics, initial_plot = render_search(initial, LITE, STUDENT_VIEW, 100)
-    with gr.Blocks(title="UniPath3D · 3D 길찾기 시연", analytics_enabled=False, fill_width=True) as demo:
+    with gr.Blocks(title="UniPath3D · 3D 길찾기 시연", analytics_enabled=False) as demo:
         result = gr.State(initial)
-        gr.HTML(
-            '<header class="project-title"><h1>UniPath3D</h1><span>3D 길찾기 시연</span></header>'
-        )
+        gr.Markdown("# UniPath3D")
         with gr.Tab("3D 시연"):
-            with gr.Row(elem_classes="problem-controls"):
-                with gr.Row(elem_classes="controls"):
-                    kind = gr.Dropdown([(ko, key) for key, ko in KO.items()], value="building", label="맵")
-                    student = gr.Dropdown(list(WEIGHTS), value=LITE, label="학생 모델")
-                note = gr.Markdown(problem_note(initial), elem_classes="problem-note")
-            metrics = gr.HTML(initial_metrics, elem_classes="metrics-wrap")
-            with gr.Row(elem_classes="live-layout"):
-                with gr.Column(elem_classes="map-panel"):
-                    with gr.Row(elem_classes="plot-controls"):
-                        view = gr.Radio(
-                            [STUDENT_VIEW, ASTAR, WEIGHTED, COARSE], value=STUDENT_VIEW,
-                            label="지도에 표시", elem_classes="view-control",
-                        )
-                        progress = gr.Slider(0, 100, value=100, step=1, label="탐색 진행 (%)")
-                    plot = gr.Plot(initial_plot, show_label=False, container=False)
-                    gr.Markdown("○ 출발　◆ 목표　· 확장 노드　━ 경로　|　드래그로 회전",
-                                elem_classes="plot-legend")
-                with gr.Column(elem_classes="code-panel"):
+            with gr.Row():
+                kind = gr.Dropdown([(ko, key) for key, ko in KO.items()], value="building", label="맵")
+                student = gr.Dropdown(list(WEIGHTS), value=LITE, label="학생 모델")
+                view = gr.Dropdown(
+                    [STUDENT_VIEW, ASTAR, WEIGHTED, COARSE], value=STUDENT_VIEW, label="지도에 표시",
+                )
+            note = gr.Markdown(problem_note(initial))
+            with gr.Row():
+                with gr.Column(scale=2, min_width=380):
+                    progress = gr.Slider(0, 100, value=100, step=1, label="탐색 진행 (%)")
+                    plot = gr.Plot(initial_plot, label="3D 지도")
+                    gr.Markdown("○ 출발　◆ 목표　· 확장 노드　━ 경로　|　드래그로 회전")
+                with gr.Column(scale=1, min_width=280):
                     snippet = gr.Radio(list(SNIPPETS), value="탐색", label="시연 코드")
                     code_note = gr.Markdown(CODE_NOTES["탐색"])
                     preview = gr.Code(SNIPPETS["탐색"], language="python", interactive=False,
                                       lines=9, max_lines=17, wrap_lines=True, show_label=False,
                                       buttons=["copy"])
+            metrics = gr.Dataframe(
+                value=initial_metrics, headers=["방법", "확장 노드", "경로 비용", "최종 A* 대비"],
+                label="탐색 비교", interactive=False,
+            )
 
             def select_code(name):
                 return CODE_NOTES[name], SNIPPETS[name]
@@ -295,8 +289,7 @@ def create_demo(device):
                             label="distill3d.py · train_distill", lines=21, max_lines=26, buttons=["copy"])
 
         with gr.Tab("2분 발표 순서"):
-            gr.Markdown((ROOT / "docs" / "presentation.md").read_text(encoding="utf-8"),
-                        elem_classes="speaker-notes")
+            gr.Markdown((ROOT / "docs" / "presentation.md").read_text(encoding="utf-8"))
 
         def update(kind, student, view):
             current = run(kind)
@@ -321,14 +314,7 @@ def main():
     args = parser.parse_args()
     if args.device == "cuda" and not torch.cuda.is_available():
         parser.error("이 PyTorch 환경에서는 CUDA를 사용할 수 없습니다.")
-    create_demo(args.device).launch(
-        server_name="127.0.0.1", server_port=args.port, share=False, footer_links=[],
-        theme=gr.themes.Base(
-            primary_hue=gr.themes.colors.neutral, neutral_hue=gr.themes.colors.neutral,
-            font=["Malgun Gothic", "Apple SD Gothic Neo", "sans-serif"],
-        ),
-        css_paths=ROOT / "demo_assets" / "gradio.css",
-    )
+    create_demo(args.device).launch(server_name="127.0.0.1", server_port=args.port, share=False)
 
 
 if __name__ == "__main__":
