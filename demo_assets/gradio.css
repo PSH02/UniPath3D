@@ -22,29 +22,46 @@ gradio-app {
     --color-accent: #111;
     background: #fff;
     color-scheme: light;
-    max-width: 1550px !important;
+    max-width: 1450px !important;
     margin-inline: auto;
 }
 
-.project-title { border-bottom: 1px solid #111; }
-.project-title h1 { margin: 0 0 6px; }
-.project-title p { margin: 0 0 10px; }
-.controls { align-items: end; }
-.controls button { min-height: 40px; border: 1px solid #111 !important; }
-.live-layout { display: grid !important; grid-template-columns: minmax(0, 2.6fr) minmax(280px, 1fr); }
-.search-grid { gap: 8px !important; }
-.search-card { border: 1px solid #111; gap: 0 !important; overflow: hidden; }
-.metric { border-bottom: 1px solid #111; padding: 8px 10px; }
-.metric h3 { margin: 0 0 4px; font-size: .9rem; }
-.metric strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
-.metric span, .metric p, .plot-legend { font-size: .8rem; }
-.metric p { margin: 4px 0 0; }
+.project-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 18px; }
+.project-title h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.5rem); letter-spacing: -.04em; }
+.project-title span { font-size: .88rem; }
+.problem-controls { align-items: center; }
+.controls { max-width: 640px; }
+.problem-note { font-size: .85rem; }
+.problem-note p { margin-block: 0; }
+.metrics-wrap .html-container { padding: 0; }
+.metric-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid #111; }
+.metric { padding: 9px 15px; }
+.metric + .metric { border-left: 1px solid #111; }
+.metric h3 { margin: 0 0 4px; font-size: .88rem; }
+.metric strong { font-size: clamp(1.35rem, 2.5vw, 2rem); font-variant-numeric: tabular-nums; }
+.metric span, .metric p { font-size: .78rem; }
+.metric p { margin: 3px 0 0; }
+.live-layout { display: grid !important; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 22px !important; }
+.map-panel { gap: 5px !important; min-width: 0 !important; }
+.plot-controls { align-items: stretch; }
+.plot-controls .view-control { flex: 1.8 !important; }
+.view-control, .map-panel > .block { background: #fff; }
+.plot-legend { font-size: .78rem; }
+.plot-legend p { margin-block: 0; }
 .code-panel { align-self: start; min-width: 0 !important; }
-.code-panel h3 { margin: 0; }
+.code-panel .prose { font-size: .91rem; }
+.cm-editor .cm-content { font-size: .87rem; }
 .cm-editor .cm-line span { color: #111 !important; }
 .speaker-notes { max-width: 76ch; }
 input[type=range] { accent-color: #111; }
 
-@media (max-width: 1050px) {
+@media (max-width: 850px) {
     .live-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 470px) {
+    .metric { padding-inline: 7px; }
+    .metric h3 { font-size: .76rem; }
+    .metric p { font-size: .72rem; }
+    .metric span { display: block; }
 }

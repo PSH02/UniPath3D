@@ -24,25 +24,58 @@ from maps3d import bfs_dist  # noqa: E402
 from maps3d_v3 import generate  # noqa: E402
 from train3d_v3 import manhattan_field  # noqa: E402
 from val_eval import load  # noqa: E402
-from viz_search_gif import wall_surface  # noqa: E402
 
 ASTAR, WEIGHTED, COARSE = "A*", "가중 A* (1.5)", "거친 격자"
 LITE, TINY, DS_LITE = "UniPath3D · Lite", "UniPath3D · Tiny", "UniPath3D · DS-Lite"
+STUDENT_VIEW = "학생 모델"
 WEIGHTS = {
     LITE: STUDENT,
     TINY: "ft3d_v5_kd_tiny_48k.pth",
     DS_LITE: "ft3d_v5_kd_ds_lite_broad_48k_s1.pth",
 }
 TRAINING_SOURCE = inspect.getsource(train_distill)
+LOSS_START = TRAINING_SOURCE.index("        loss_gt =")
+LOSS_END = TRAINING_SOURCE.index("        if a.w_log > 0:", LOSS_START)
+LOSS_MIX = TRAINING_SOURCE.index("        loss = (1.0 - a.alpha)", LOSS_END)
 UPDATE_START = TRAINING_SOURCE.index("        if not torch.isfinite(loss):")
 UPDATE_END = TRAINING_SOURCE.index("        if ema_m is not None:", UPDATE_START)
 SNIPPETS = {
-    "휴리스틱 결합": inspect.getsource(mixed_heuristic) + "\n" + inspect.getsource(apply_rule),
-    "A* 탐색": inspect.getsource(astar_order),
-    "학생 모델 추론": inspect.getsource(student_correction),
-    "학습 가중치 갱신": dedent(TRAINING_SOURCE[UPDATE_START:UPDATE_END]),
-    "전체 지식 증류 루프": TRAINING_SOURCE,
+    "탐색": inspect.getsource(mixed_heuristic) + "\n\n" + inspect.getsource(student_correction),
+    "학습": (
+        dedent(TRAINING_SOURCE[LOSS_START:LOSS_END]) + "\n# 증류 손실 계산\n"
+        + TRAINING_SOURCE[LOSS_MIX:].splitlines()[0].strip()
+        + "\n\n# 역전파와 가중치 갱신\n"
+        + dedent(TRAINING_SOURCE[UPDATE_START:UPDATE_END])
+    ),
 }
+CODE_NOTES = {
+    "탐색": "거친 격자 보정에 학생 모델 보정의 0.25제곱을 곱합니다. 이 결합값으로 맨해튼 거리를 보정합니다.",
+    "학습": "정답과 교사 예측을 비교해 손실을 계산하고 학생 가중치를 갱신합니다.",
+}
+
+
+def voxel_edges(blocked, origin, limit=3800):
+    """Return joined voxel edges where the surface turns a corner."""
+    segments = []
+    for axis, coordinate_order in enumerate(((2, 0, 1), (0, 2, 1), (0, 1, 2))):
+        cells = np.moveaxis(blocked, axis, -1)
+        padded = np.pad(cells, ((1, 1), (1, 1), (0, 0)))
+        a = padded[:-1, :-1]
+        b = padded[:-1, 1:]
+        c = padded[1:, :-1]
+        d = padded[1:, 1:]
+        edge = (a ^ b ^ c ^ d) | ((a == d) & (b == c) & (a != b))
+        transitions = np.diff(np.pad(edge.astype(np.int8), ((0, 0), (0, 0), (1, 1))), axis=-1)
+        start = np.argwhere(transitions == 1)
+        end = np.argwhere(transitions == -1)
+        segments.append(np.stack([start, end], axis=1)[..., coordinate_order])
+    lines = np.concatenate(segments)
+    if len(lines) > limit:
+        lengths = np.abs(lines[:, 1] - lines[:, 0]).sum(axis=1)
+        cutoff = np.partition(lengths, -limit)[-limit]
+        long = lines[lengths > cutoff]
+        lines = np.concatenate([long, sample(lines[lengths == cutoff], limit - len(long))])
+    return lines.astype(np.float32) + origin - 0.5
 
 
 def read_presets():
@@ -74,7 +107,7 @@ def solve(kind, preset, models):
     return {
         "kind": kind, "seed": seed, "start": start, "goal": goal, "runs": runs,
         "optimal": int(bfs_dist(blocked, goal)[start]),
-        "walls": wall_surface(blocked[region]) + low, "bounds": (low, high),
+        "edges": voxel_edges(blocked[region], low), "bounds": (low, high),
     }
 
 
@@ -94,14 +127,18 @@ def sample(points, limit):
 
 def plot_search(result, label, step):
     closed, path, cost = result["runs"][label]
+    edges = np.full((len(result["edges"]), 3, 3), np.nan)
+    edges[:, :2] = result["edges"]
+    x, y, z = edges.reshape(-1, 3).T
     traces = [
-        point_trace(sample(result["walls"], 5000), 1.5, 0.11),
-        point_trace(sample(closed[:step], 3500), 1.65, 0.22),
+        go.Scatter3d(x=x, y=y, z=z, mode="lines", line={"color": "#a6a6a6", "width": 1.15},
+                     hoverinfo="skip"),
+        point_trace(sample(closed[:step], 1900), 1.9, 0.29),
     ]
     if step >= len(closed) and cost >= 0:
         traces.append(go.Scatter3d(
             x=path[:, 0], y=path[:, 1], z=path[:, 2], mode="lines",
-            line={"color": "#111", "width": 6}, hoverinfo="skip",
+            line={"color": "#111", "width": 7}, hoverinfo="skip",
         ))
     traces.extend([
         point_trace([result["start"]], 6, symbol="circle-open"),
@@ -114,31 +151,31 @@ def plot_search(result, label, step):
     }
     fig = go.Figure(traces)
     fig.update_layout(
-        height=280, paper_bgcolor="white", showlegend=False,
+        height=355, paper_bgcolor="white", showlegend=False,
         margin={"l": 0, "r": 0, "t": 0, "b": 0}, uirevision=result["seed"],
         scene={**axes, "bgcolor": "white", "aspectmode": "data",
-               "camera": {"eye": {"x": 1.43, "y": -1.63, "z": 1.08}}},
+               "camera": {"eye": {"x": 1.24, "y": -1.35, "z": 0.80}}},
     )
     return fig
 
 
-def render_search(result, student, progress):
+def render_search(result, student, view, progress):
+    view = student if view == STUDENT_VIEW else view
     names = (ASTAR, WEIGHTED, student)
     runs = result["runs"]
-    budget = int(max(len(runs[name][0]) for name in names) * progress / 100)
+    budget = int(max(len(runs[name][0]) for name in (*names, view)) * progress / 100)
     baseline = len(runs[ASTAR][0])
-    outputs = []
+    metrics = []
     for label in names:
         closed, _, cost = runs[label]
         shown = min(len(closed), budget)
         ratio = 100 * len(closed) / baseline
-        status = f"경로 비용 {cost:,}" if budget >= len(closed) else "탐색 중"
-        outputs.extend([
+        status = f"비용 {cost:,} · A* 대비 {ratio:.1f}%" if budget >= len(closed) else "탐색 중"
+        metrics.append(
             f'<div class="metric"><h3>{label}</h3><strong>{shown:,}</strong>'
-            f'<span> 확장 노드</span><p>{status}<br>최종 A* 대비 {ratio:.1f}%</p></div>',
-            plot_search(result, label, budget),
-        ])
-    return outputs
+            f'<span> 확장 노드</span><p>{status}</p></div>'
+        )
+    return '<div class="metric-strip">' + "".join(metrics) + "</div>", plot_search(result, view, budget)
 
 
 def comparison_rows(result):
@@ -186,39 +223,41 @@ def create_demo(device):
         return solve(kind, presets[kind], models)
 
     initial = run("building")
-    initial_charts = render_search(initial, LITE, 100)
+    initial_metrics, initial_plot = render_search(initial, LITE, STUDENT_VIEW, 100)
     with gr.Blocks(title="UniPath3D · 3D 길찾기 시연", analytics_enabled=False, fill_width=True) as demo:
         result = gr.State(initial)
         gr.HTML(
-            '<header class="project-title"><h1>UniPath3D</h1>'
-            '<p>3D 길찾기 시연 · 소프트웨어융합캡스톤디자인</p></header>'
+            '<header class="project-title"><h1>UniPath3D</h1><span>3D 길찾기 시연</span></header>'
         )
         with gr.Tab("3D 시연"):
-            with gr.Row(elem_classes="controls"):
-                kind = gr.Dropdown([(ko, key) for key, ko in KO.items()], value="building", label="맵")
-                student = gr.Dropdown(list(WEIGHTS), value=LITE, label="학생 모델")
-                launch = gr.Button("경로 탐색", variant="primary", scale=0, min_width=140)
-            note = gr.Markdown(problem_note(initial), elem_classes="problem-note")
-            progress = gr.Slider(0, 100, value=100, step=1, label="탐색 진행 (%)")
-            displays = []
+            with gr.Row(elem_classes="problem-controls"):
+                with gr.Row(elem_classes="controls"):
+                    kind = gr.Dropdown([(ko, key) for key, ko in KO.items()], value="building", label="맵")
+                    student = gr.Dropdown(list(WEIGHTS), value=LITE, label="학생 모델")
+                note = gr.Markdown(problem_note(initial), elem_classes="problem-note")
+            metrics = gr.HTML(initial_metrics, elem_classes="metrics-wrap")
             with gr.Row(elem_classes="live-layout"):
-                with gr.Column():
-                    with gr.Row(elem_classes="search-grid"):
-                        for index in range(0, len(initial_charts), 2):
-                            with gr.Column(elem_classes="search-card", min_width=180):
-                                displays.append(gr.HTML(initial_charts[index]))
-                                displays.append(gr.Plot(
-                                    initial_charts[index + 1], show_label=False, container=False,
-                                ))
-                    gr.Markdown("○ 출발　◆ 목표　· 확장 노드　━ 경로　|　드래그로 회전 · 스크롤로 확대",
+                with gr.Column(elem_classes="map-panel"):
+                    with gr.Row(elem_classes="plot-controls"):
+                        view = gr.Radio(
+                            [STUDENT_VIEW, ASTAR, WEIGHTED, COARSE], value=STUDENT_VIEW,
+                            label="지도에 표시", elem_classes="view-control",
+                        )
+                        progress = gr.Slider(0, 100, value=100, step=1, label="탐색 진행 (%)")
+                    plot = gr.Plot(initial_plot, show_label=False, container=False)
+                    gr.Markdown("○ 출발　◆ 목표　· 확장 노드　━ 경로　|　드래그로 회전",
                                 elem_classes="plot-legend")
                 with gr.Column(elem_classes="code-panel"):
-                    gr.Markdown("### 시연 코드")
-                    snippet = gr.Dropdown(list(SNIPPETS), value="휴리스틱 결합", label="코드 선택")
-                    preview = gr.Code(SNIPPETS["휴리스틱 결합"], language="python", interactive=False,
-                                      lines=12, max_lines=17, wrap_lines=True, show_label=False,
+                    snippet = gr.Radio(list(SNIPPETS), value="탐색", label="시연 코드")
+                    code_note = gr.Markdown(CODE_NOTES["탐색"])
+                    preview = gr.Code(SNIPPETS["탐색"], language="python", interactive=False,
+                                      lines=9, max_lines=17, wrap_lines=True, show_label=False,
                                       buttons=["copy"])
-            snippet.change(SNIPPETS.__getitem__, snippet, preview, api_visibility="private")
+
+            def select_code(name):
+                return CODE_NOTES[name], SNIPPETS[name]
+
+            snippet.change(select_code, snippet, [code_note, preview], api_visibility="private")
 
         with gr.Tab("모델·평가"):
             gr.Markdown("### 선택한 문제의 결과")
@@ -247,7 +286,7 @@ def create_demo(device):
             with gr.Row():
                 with gr.Column():
                     gr.Markdown("### 탐색 코드\n거친 격자와 학생 모델을 결합한 휴리스틱을 계산합니다.")
-                    gr.Code(inspect.getsource(face_coarse) + "\n" + SNIPPETS["휴리스틱 결합"],
+                    gr.Code("\n".join(map(inspect.getsource, (face_coarse, mixed_heuristic, astar_order))),
                             language="python", interactive=False, label="공유 면 BFS와 휴리스틱", lines=21,
                             max_lines=26, buttons=["copy"])
                 with gr.Column():
@@ -259,18 +298,19 @@ def create_demo(device):
             gr.Markdown((ROOT / "docs" / "presentation.md").read_text(encoding="utf-8"),
                         elem_classes="speaker-notes")
 
-        def update(kind, student):
+        def update(kind, student, view):
             current = run(kind)
             description = problem_note(current)
             return [current, 100, description, description, comparison_rows(current),
-                    *render_search(current, student, 100)]
+                    *render_search(current, student, view, 100)]
 
-        launch.click(
-            update, [kind, student], [result, progress, note, comparison_note, comparison, *displays],
-            api_name="compare",
+        kind.change(
+            update, [kind, student, view], [result, progress, note, comparison_note, comparison, metrics, plot],
+            api_name="compare", concurrency_id="map",
         )
-        student.change(render_search, [result, student, progress], displays, api_visibility="private")
-        progress.release(render_search, [result, student, progress], displays, api_visibility="private")
+        for event in (student.change, view.change, progress.release):
+            event(render_search, [result, student, view, progress], [metrics, plot],
+                  api_visibility="private", concurrency_id="map")
     return demo.queue(max_size=8)
 
 
